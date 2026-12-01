@@ -525,7 +525,9 @@ class Transport:
         if task.cancelled():
             return
         error = task.exception()
-        if error is not None:
+        if isinstance(error, BAPConnectionError):
+            logger.error("Background transport failed: %s", _safe_error_message(error))
+        elif error is not None:
             logger.error(
                 "Unhandled exception in bap transport callback",
                 exc_info=(type(error), error, error.__traceback__),

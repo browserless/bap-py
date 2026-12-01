@@ -10,7 +10,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from .errors import BAPValueError
 from .page import Page
-from .transport import Transport, TransportFactory
+from .transport import DEFAULT_MAX_MESSAGE_SIZE, Transport, TransportFactory
 
 logger = logging.getLogger("browserless_bap")
 
@@ -26,6 +26,7 @@ class Browser:
         timeout: float = 30_000,
         transport: TransportFactory | None = None,
         connect_timeout: float | None = None,
+        max_message_size: int | None = DEFAULT_MAX_MESSAGE_SIZE,
     ) -> None:
         if browser_ws_endpoint is None and transport is None:
             raise BAPValueError(
@@ -35,6 +36,7 @@ class Browser:
         self._token = token
         self._timeout = timeout
         self._connect_timeout = connect_timeout
+        self._max_message_size = max_message_size
         self._transport_factory = transport
         self._pages: list[Page] = []
         self._closed = False
@@ -50,6 +52,7 @@ class Browser:
             self._timeout,
             self._transport_factory,
             connect_timeout=self._connect_timeout,
+            max_message_size=self._max_message_size,
         )
         try:
             await transport.connect()

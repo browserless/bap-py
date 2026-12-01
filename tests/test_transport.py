@@ -3,13 +3,64 @@ import base64
 import json
 import logging
 import traceback
+from typing import Any, TypedDict
 
 import pytest
+from websockets.asyncio.client import connect
 from websockets.asyncio.server import ServerConnection, serve
 
 from browserless_bap import Browserless, __version__
 from browserless_bap.errors import BAPConnectionError, BAPTimeoutError, BrowserQLError
 from browserless_bap.transport import Transport
+
+
+class _MessageLimitOptions(TypedDict, total=False):
+    max_message_size: int | None
+
+
+@pytest.mark.parametrize(
+    "options,expected",
+    [
+        ({}, 268_435_456),
+        ({"max_message_size": 536_870_912}, 536_870_912),
+        ({"max_message_size": None}, None),
+    ],
+)
+async def test_browser_configures_incoming_message_limit(
+    monkeypatch: pytest.MonkeyPatch,
+    options: _MessageLimitOptions,
+    expected: int | None,
+) -> None:
+    def dial(url: str, *, max_size: int | None, **kwargs: Any) -> connect:
+        assert max_size == expected
+        return connect(url, max_size=max_size, **kwargs)
+
+    async def handler(socket: ServerConnection) -> None:
+        await socket.wait_closed()
+
+    monkeypatch.setattr("browserless_bap.transport.connect", dial)
+    async with serve(handler, "127.0.0.1", 0) as server:
+        port = server.sockets[0].getsockname()[1]
+        async with Browserless.connect(
+            browser_ws_endpoint=f"ws://127.0.0.1:{port}", **options
+        ) as browser:
+            await browser.new_page()
+
+
+async def test_real_socket_reports_incoming_message_limit() -> None:
+    async def handler(socket: ServerConnection) -> None:
+        await socket.recv()  # connection_init
+        await socket.recv()  # subscribe
+        await socket.send("a" * 129)
+        await socket.wait_closed()
+
+    async with serve(handler, "127.0.0.1", 0, compression=None) as server:
+        port = server.sockets[0].getsockname()[1]
+        async with Transport(
+            f"ws://127.0.0.1:{port}", max_message_size=128
+        ) as transport:
+            with pytest.raises(BAPConnectionError, match="max_message_size"):
+                await transport.send("query { value }")
 
 
 @pytest.mark.parametrize("stall", [False, True])

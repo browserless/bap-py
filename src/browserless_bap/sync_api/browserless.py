@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from browserless_bap.browserless import Browserless as AsyncBrowserless
-from browserless_bap.transport import TransportFactory
+from browserless_bap.transport import DEFAULT_MAX_MESSAGE_SIZE, TransportFactory
 
 from ._bridge import get_loop_thread
 from .browser import Browser
@@ -23,6 +23,7 @@ class Browserless:
         timeout: float = 30_000,
         transport: TransportFactory | None = None,
         connect_timeout: float | None = None,
+        max_message_size: int | None = DEFAULT_MAX_MESSAGE_SIZE,
     ) -> Browser:
         """Create a blocking browser for a BAP-compatible WebSocket endpoint."""
 
@@ -33,6 +34,7 @@ class Browserless:
             timeout=timeout,
             transport=transport,
             connect_timeout=connect_timeout,
+            max_message_size=max_message_size,
         )
         bridge.track_browser(impl)
         return Browser(impl, bridge)

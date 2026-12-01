@@ -33,8 +33,9 @@ request; never edit the version or the changelog by hand.
 - `websockets` is the only runtime dependency.
 - Keep GraphQL wire dictionaries zero-conversion; generated input/response
   dictionaries retain GraphQL field names.
-- Transport clients must use `max_size=None`, `ping_interval=20`,
-  `ping_timeout=None`, `open_timeout=None`, and `close_timeout=5`.
+- The default WebSocket transport passes `max_message_size` to `max_size`: 256 MiB
+  by default, or `None` for no limit. Keep compression at the library default,
+  `ping_interval=20`, `ping_timeout=None`, `open_timeout=None`, and `close_timeout=5`.
 - Bound the whole WebSocket dial in `Transport._connect` with `asyncio.timeout`;
   keep `open_timeout=None`. Use `connect_timeout` (defaulting to `timeout`) in
   milliseconds; values at or below zero disable the deadline. Translate expiry

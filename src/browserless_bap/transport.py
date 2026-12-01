@@ -18,6 +18,7 @@ from typing import Any, Protocol, TypeAlias, TypeVar, cast
 
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import ConnectionClosed, ConnectionClosedOK
+from websockets.frames import CloseCode
 from websockets.typing import Subprotocol
 
 from .errors import BAPConnectionError, BAPTimeoutError, BrowserQLError
@@ -29,6 +30,7 @@ except ImportError:  # pragma: no cover - only possible in a broken source tree
 
 SUBPROTOCOL = "graphql-transport-ws"
 OPERATION_TIMEOUT_CUSHION_MS = 5_000
+DEFAULT_MAX_MESSAGE_SIZE = 256 * 1024**2
 T = TypeVar("T")
 MaybeAwaitable: TypeAlias = Awaitable[None] | None
 Unsubscribe: TypeAlias = Callable[[], Awaitable[None]]
@@ -134,7 +136,17 @@ class _WebSocketConnection:
         except ConnectionClosedOK:
             pass
         except ConnectionClosed as exc:
-            self._handlers.on_error(exc)
+            if (
+                exc.sent is not None
+                and exc.sent.code == CloseCode.MESSAGE_TOO_BIG
+                and not exc.rcvd_then_sent
+            ):
+                self._handlers.on_error(
+                    "Incoming WebSocket message exceeded max_message_size; "
+                    "increase max_message_size or set it to None to disable the limit"
+                )
+            else:
+                self._handlers.on_error(exc)
         except asyncio.CancelledError:
             raise
         except BaseException as exc:
@@ -153,10 +165,12 @@ class Transport:
         transport_factory: TransportFactory | None = None,
         *,
         connect_timeout: float | None = None,
+        max_message_size: int | None = DEFAULT_MAX_MESSAGE_SIZE,
     ) -> None:
         self._url = url
         self._default_timeout = default_timeout
         self._connect_timeout = connect_timeout
+        self._max_message_size = max_message_size
         self._transport_factory = transport_factory
         self._connection: ConnectionTransport | None = None
         self._ready: asyncio.Task[None] | None = None
@@ -248,7 +262,7 @@ class Transport:
                 subprotocols=[Subprotocol(SUBPROTOCOL)],
                 additional_headers={"User-Agent": f"browserless-bap/{__version__}"},
                 logger=_WEBSOCKETS_LOGGER,
-                max_size=None,
+                max_size=self._max_message_size,
                 ping_interval=20,
                 ping_timeout=None,
                 open_timeout=None,

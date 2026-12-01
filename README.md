@@ -55,6 +55,13 @@ with bap.Browserless.connect(
 > there and replace `asyncio.run(run())` with `await run()`. The sync API
 > raises `RuntimeError` inside a running event loop.
 
+Both async and sync `Browserless.connect()` accept `max_message_size`, the maximum
+incoming WebSocket message size in bytes after decompression. The default is
+256 MiB. If a message exceeds it, the connection closes and pending operations
+raise `BAPConnectionError`. To accept larger results, pass a higher limit (for
+example, `max_message_size=512 * 1024**2`) or explicitly pass `None` to disable
+the limit. Custom transports manage their own limits.
+
 ## Click-triggered navigation
 
 For a click that loads a new document, pass `wait_until` to the click itself:

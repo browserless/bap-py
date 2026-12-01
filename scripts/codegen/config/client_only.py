@@ -48,6 +48,7 @@ CLIENT_ONLY_TYPES = {
         "token": "str",
         "timeout": "float",
         "connect_timeout": "float",
+        "max_message_size": "int | None",
         "transport": "object",
     },
 }

@@ -908,13 +908,15 @@ async def test_non_json_frame_is_broadcast_with_debug_signal(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("error_type", [RuntimeError, BAPConnectionError])
 async def test_async_transport_callback_failure_is_logged(
     caplog: pytest.LogCaptureFixture,
+    error_type: type[Exception],
 ) -> None:
     transport, connection = await connected_transport()
 
     async def fail(_value: object) -> None:
-        raise RuntimeError("async callback failed")
+        raise error_type("async callback failed")
 
     await transport.subscribe(
         "subscription { console { text } }",
@@ -939,4 +941,5 @@ async def test_async_transport_callback_failure_is_logged(
 
     assert "Unhandled exception in bap transport callback" in caplog.text
     assert "async callback failed" in caplog.text
+    assert "in fail" in caplog.text
     await transport.close()

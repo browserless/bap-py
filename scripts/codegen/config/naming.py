@@ -5,8 +5,10 @@ import re
 
 
 def camel_to_snake(value: str) -> str:
+    if len(value) > 256:
+        raise ValueError("Codegen identifier exceeds 256 characters")
     value = value.replace("$", "query_selector")
-    value = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1_\2", value)
+    value = re.sub(r"(?<=[A-Z])([A-Z][a-z])", r"_\1", value)
     value = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", value)
     value = value.replace("-", "_").lower()
     return f"{value}_" if keyword.iskeyword(value) else value

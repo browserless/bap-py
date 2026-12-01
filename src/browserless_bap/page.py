@@ -10,8 +10,10 @@ import math
 import re
 from collections.abc import Callable, Coroutine, Mapping, Sequence
 from dataclasses import dataclass, field
+from os import fsencode
 from pathlib import Path
 from typing import Any, Self, cast
+from urllib.parse import quote_from_bytes
 
 from ._codec import drop_unset as _drop_unset
 from ._io import read_text_file
@@ -512,7 +514,7 @@ class Page(PageGenerated, PageEventsMixin):
         if path is not UNSET:
             raw_path = str(path)
             resolved_content = await read_text_file(raw_path)
-            safe_path = raw_path.replace("*/", "")
+            safe_path = quote_from_bytes(fsencode(raw_path))
             resolved_content += f"/*# sourceURL={safe_path}*/"
         return cast(
             AddStyleTagResponse,

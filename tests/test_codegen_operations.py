@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -20,6 +21,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from scripts.codegen import schema as schema_module  # noqa: E402
+from scripts.codegen.emit_events import emit_subscriptions  # noqa: E402
+from scripts.codegen.emit_operations import emit as emit_operations  # noqa: E402
+from scripts.codegen.generate import generate  # noqa: E402
 from scripts.codegen.schema import Schema, named_type  # noqa: E402
 
 SOURCE = (ROOT / "src/browserless_bap/mutations.graphql").read_text(encoding="utf-8")
@@ -94,6 +98,25 @@ def test_codegen_bounds_total_selection_work(monkeypatch: pytest.MonkeyPatch) ->
     assert schema.response_selection("Sample") == "label"
     with pytest.raises(ValueError, match="response selection budget"):
         schema.response_selection("Sample")
+
+
+def test_codegen_shares_selection_budget_across_emitters(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "src/browserless_bap/mutations.graphql"
+    path.parent.mkdir(parents=True)
+    path.write_text(SOURCE, encoding="utf-8")
+    for name in ("README.md", "llms.txt"):
+        shutil.copyfile(ROOT / name, tmp_path / name)
+
+    # The vendored schema fits this budget for either emitter alone, not both.
+    monkeypatch.setattr(schema_module, "MAX_SELECTION_WORK", 1450)
+    assert "RESPONSE_FIELDS" in emit_operations(Schema.load(path))
+    assert "SUBSCRIPTIONS" in emit_subscriptions(Schema.load(path))
+
+    with pytest.raises(ValueError, match="response selection budget"):
+        generate(tmp_path)
+    assert not (path.parent / "graphql").exists()
 
 
 def test_codegen_bounds_selection_depth(monkeypatch: pytest.MonkeyPatch) -> None:

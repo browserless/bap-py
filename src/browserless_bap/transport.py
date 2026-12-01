@@ -411,6 +411,15 @@ class Transport:
             return
         raise BAPConnectionError(message)
 
+    async def _send_pong(self, ping: Mapping[str, Any]) -> None:
+        pong: dict[str, Any] = {"type": "pong"}
+        if "payload" in ping:
+            pong["payload"] = ping["payload"]
+        try:
+            await self._send_frame(pong)
+        except BAPConnectionError as error:
+            logger.error("Background transport failed: %s", _safe_error_message(error))
+
     def _on_frame(self, message: str) -> None:
         try:
             frame = json.loads(message)
@@ -425,10 +434,7 @@ class Transport:
             if frame_type == "connection_ack" or frame_type == "pong":
                 return
             if frame_type == "ping":
-                pong: dict[str, Any] = {"type": "pong"}
-                if "payload" in frame:
-                    pong["payload"] = frame["payload"]
-                self._spawn(self._send_frame(pong))
+                self._spawn(self._send_pong(frame))
                 return
         self._broadcast(message)
         if not isinstance(frame, dict):

@@ -661,6 +661,28 @@ async def test_ping_is_answered_and_pong_is_consumed() -> None:
     await transport.close()
 
 
+async def test_background_send_logs_redacted_connection_error(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    class FailingConnection(FakeConnection):
+        async def send(self, message: str) -> None:
+            if json.loads(message)["type"] == "pong":
+                raise BAPConnectionError(
+                    "send failed at wss://example.test/bql?token=sample-value"
+                ) from OSError("underlying diagnostic")
+            await super().send(message)
+
+    connection = FailingConnection()
+    async with Transport(None, transport_factory=lambda _url: connection):
+        connection.receive({"type": "ping"})
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+
+    assert "sample-value" not in caplog.text
+    assert "underlying diagnostic" not in caplog.text
+    assert "send failed at wss://example.test/bql?token=<redacted>" in caplog.text
+
+
 @pytest.mark.asyncio
 async def test_cancellation_sends_complete_and_stops_operation() -> None:
     transport, connection = await connected_transport()
@@ -886,13 +908,15 @@ async def test_non_json_frame_is_broadcast_with_debug_signal(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("error_type", [RuntimeError, BAPConnectionError])
 async def test_async_transport_callback_failure_is_logged(
     caplog: pytest.LogCaptureFixture,
+    error_type: type[Exception],
 ) -> None:
     transport, connection = await connected_transport()
 
     async def fail(_value: object) -> None:
-        raise RuntimeError("async callback failed")
+        raise error_type("async callback failed")
 
     await transport.subscribe(
         "subscription { console { text } }",
@@ -917,4 +941,5 @@ async def test_async_transport_callback_failure_is_logged(
 
     assert "Unhandled exception in bap transport callback" in caplog.text
     assert "async callback failed" in caplog.text
+    assert "in fail" in caplog.text
     await transport.close()

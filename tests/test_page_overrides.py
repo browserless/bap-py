@@ -203,7 +203,9 @@ async def test_goto_and_response_opt_ins_never_leak_client_flags() -> None:
 @pytest.mark.asyncio
 async def test_tag_paths_read_content_and_sanitize_source_url(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.chdir(tmp_path)
     script = tmp_path / "bad\nname.js"
     script.write_text("globalThis.ok = true;", encoding="utf-8")
     style = tmp_path / "bad*/name.css"
@@ -212,7 +214,7 @@ async def test_tag_paths_read_content_and_sanitize_source_url(
     page = RecordingPage()
 
     await page.add_script_tag(path=script)
-    await page.add_style_tag(path=style)
+    await page.add_style_tag(path=style.relative_to(tmp_path))
 
     script_args = page.calls[0][1]
     assert script_args is not None
@@ -220,7 +222,9 @@ async def test_tag_paths_read_content_and_sanitize_source_url(
     assert "sourceURL=" in script_args["content"]
     style_args = page.calls[1][1]
     assert style_args is not None
-    assert "*/name.css" not in style_args["content"]
+    assert (
+        style_args["content"] == "body { color: red; }/*# sourceURL=bad%2A/name.css*/"
+    )
     await page.close()
 
 

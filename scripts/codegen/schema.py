@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Collection, Iterable
-from dataclasses import dataclass
 from pathlib import Path
 
 from graphql import parse
@@ -42,6 +42,9 @@ from .config.schema_map import (
     SUBSCRIPTION_OMIT_FIELDS,
 )
 
+MAX_SELECTION_WORK = 1_048_576
+MAX_SELECTION_DEPTH = 64
+
 
 def named_type(node: TypeNode) -> str:
     while isinstance(node, (NonNullTypeNode, ListTypeNode)):
@@ -69,7 +72,7 @@ def render_graphql_type(node: TypeNode) -> str:
     return node.name.value
 
 
-@dataclass
+@dataclasses.dataclass
 class Schema:
     source: str
     enums: dict[str, EnumTypeDefinitionNode]
@@ -79,6 +82,10 @@ class Schema:
     mutation: ObjectTypeDefinitionNode
     subscription: ObjectTypeDefinitionNode | None
     response_overrides: dict[str, str]
+    # A schema is loaded once per generation run, including subscription selections.
+    _selection_work: int = dataclasses.field(
+        default=0, init=False, repr=False, compare=False
+    )
 
     @classmethod
     def load(cls, path: Path) -> Schema:
@@ -197,11 +204,16 @@ class Schema:
         node = self.objects.get(graphql_type)
         if node is None:
             return ""
+        if len(_seen) >= MAX_SELECTION_DEPTH:
+            raise ValueError(
+                f"GraphQL response selection nesting limit at {graphql_type}"
+            )
         excluded = set(omit)
         for group in OPTIONAL_FIELDS.get(graphql_type, {}).values():
             excluded.update(group)
         parts: list[str] = []
         for field in node.fields or ():
+            self._charge_selection_work(1)
             name = field.name.value
             if name in excluded or field.arguments:
                 continue
@@ -209,12 +221,21 @@ class Schema:
             if child in self.objects:
                 if child in _seen:
                     continue
+                # Include braces and spacing even if the child emits no fields.
+                self._charge_selection_work(len(name) + 6)
                 nested = self.response_selection(child, _seen=_seen | {child})
                 if nested:
                     parts.append(f"{name} {{ {nested} }}")
                 continue
+            self._charge_selection_work(len(name) + 1)
             parts.append(name)
         return " ".join(parts)
+
+    def _charge_selection_work(self, units: int) -> None:
+        # GraphQL names are ASCII, so the text charge also bounds output bytes.
+        self._selection_work += units
+        if self._selection_work > MAX_SELECTION_WORK:
+            raise ValueError("GraphQL response selection budget exceeded")
 
     def _validate_config(self) -> None:
         fields = self.mutation_fields

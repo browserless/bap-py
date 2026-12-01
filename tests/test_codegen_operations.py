@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from graphql import build_schema, parse, specified_rules, validate
+from graphql.language import ObjectTypeDefinitionNode
 
 from browserless_bap.graphql.builder import build_operation, selection_for
 from browserless_bap.graphql.mutations import (
@@ -18,6 +19,7 @@ from browserless_bap.graphql.subscriptions import SUBSCRIPTIONS
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from scripts.codegen import schema as schema_module  # noqa: E402
 from scripts.codegen.schema import Schema, named_type  # noqa: E402
 
 SOURCE = (ROOT / "src/browserless_bap/mutations.graphql").read_text(encoding="utf-8")
@@ -80,6 +82,34 @@ def test_every_subscription_document_is_valid() -> None:
 
 def test_parameterized_response_fields_are_omitted() -> None:
     assert RESPONSE_FIELDS["MapSelectorResponse"] == "innerHTML innerText id class"
+
+
+def test_codegen_bounds_total_selection_work(monkeypatch: pytest.MonkeyPatch) -> None:
+    node = parse("type Sample { label: String }").definitions[0]
+    assert isinstance(node, ObjectTypeDefinitionNode)
+    schema = Schema("", {}, {}, {"Sample": node}, set(), node, None, {})
+    monkeypatch.setattr(schema_module, "MAX_SELECTION_WORK", 14)
+
+    assert schema.response_selection("Sample") == "label"
+    assert schema.response_selection("Sample") == "label"
+    with pytest.raises(ValueError, match="response selection budget"):
+        schema.response_selection("Sample")
+
+
+def test_codegen_bounds_selection_depth(monkeypatch: pytest.MonkeyPatch) -> None:
+    objects = {
+        node.name.value: node
+        for node in parse(
+            "type Sample { details: Details } type Details { label: String }"
+        ).definitions
+        if isinstance(node, ObjectTypeDefinitionNode)
+    }
+    schema = Schema("", {}, {}, objects, set(), objects["Sample"], None, {})
+    monkeypatch.setattr(schema_module, "MAX_SELECTION_DEPTH", 1)
+
+    assert schema.response_selection("Details") == "label"
+    with pytest.raises(ValueError, match="response selection nesting limit"):
+        schema.response_selection("Sample")
 
 
 @pytest.mark.parametrize("wait_until", ["load", "domContentLoaded", "networkIdle"])

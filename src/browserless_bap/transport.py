@@ -142,7 +142,8 @@ class _WebSocketConnection:
                 and not exc.rcvd_then_sent
             ):
                 self._handlers.on_error(
-                    "Incoming WebSocket message exceeded max_message_size; "
+                    "Incoming WebSocket data exceeded max_message_size "
+                    f"({exc.sent.reason}); "
                     "increase max_message_size or set it to None to disable the limit"
                 )
             else:

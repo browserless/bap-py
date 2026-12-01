@@ -59,8 +59,10 @@ async def test_real_socket_reports_incoming_message_limit() -> None:
         async with Transport(
             f"ws://127.0.0.1:{port}", max_message_size=128
         ) as transport:
-            with pytest.raises(BAPConnectionError, match="max_message_size"):
+            with pytest.raises(BAPConnectionError, match="max_message_size") as caught:
                 await transport.send("query { value }")
+            assert "129" in str(caught.value)
+            assert "128" in str(caught.value)
 
 
 @pytest.mark.parametrize("stall", [False, True])

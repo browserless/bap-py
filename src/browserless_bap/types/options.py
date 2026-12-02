@@ -368,4 +368,5 @@ class ConnectOptions(TypedDict, total=False):
     token: NotRequired[str]
     timeout: NotRequired[float]
     connect_timeout: NotRequired[float]
+    max_message_size: NotRequired[int | None]
     transport: NotRequired[object]

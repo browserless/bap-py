@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.5.0](https://github.com/browserless/bap-py/compare/v0.4.0...v0.5.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* limit incoming WebSocket message size ([#23](https://github.com/browserless/bap-py/issues/23))
+
+### Bug Fixes
+
+* bound codegen identifier normalization ([#19](https://github.com/browserless/bap-py/issues/19)) ([0c30963](https://github.com/browserless/bap-py/commit/0c30963de2ebd7cd75cdaa6580a2fe278d53300f))
+* bound codegen response selection generation ([#21](https://github.com/browserless/bap-py/issues/21)) ([2032b7d](https://github.com/browserless/bap-py/commit/2032b7d6883884bbdd3b188f9420d2dc5c447d88))
+* encode stylesheet source paths ([#18](https://github.com/browserless/bap-py/issues/18)) ([dcaa32a](https://github.com/browserless/bap-py/commit/dcaa32ac30bd558096963b1585f0b09e4de179f5))
+* limit incoming WebSocket message size ([#23](https://github.com/browserless/bap-py/issues/23)) ([5cce8a4](https://github.com/browserless/bap-py/commit/5cce8a4424cb483c12e88d3a4de2aaf61f9bb4a0))
+* redact background transport error logs ([#20](https://github.com/browserless/bap-py/issues/20)) ([caab760](https://github.com/browserless/bap-py/commit/caab760d9fe79f7a1c71d7c3dc90bebfdb2b903b))
+
 ## [0.4.0](https://github.com/browserless/bap-py/compare/v0.3.0...v0.4.0) (2026-11-19)
 
 

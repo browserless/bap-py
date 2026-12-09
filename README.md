@@ -84,8 +84,9 @@ Most method names match Playwright for Python. The main differences:
 | --- | --- |
 | `evaluate(expression, arg)` | `evaluate(expression)` takes only an expression string and returns `str \| None`. |
 | `eval_on_selector(selector, expression)` | Returns the matched element's text. No expression. |
-| `fill()`, `press_sequentially()` | `type()`, with an optional per-character `delay`. |
-| `page.route()` | `fulfill()`, `reject()`, `request()` and `response()`. |
+| `press_sequentially()` | `type()`, with an optional per-character `delay`. |
+| `fill()` | No direct equivalent. `type()` adds to any existing text rather than replacing it. |
+| `page.route()` | `fulfill()` returns a fixed response and `reject()` blocks matching requests; `request()` and `response()` read them. All match by URL, method or type, and none takes a handler function. |
 | `new_context()` | `browser.new_page()` opens a page directly. |
 | `page.keyboard`, `page.mouse`, frames | Not available. `reconnect()` returns a CDP endpoint for the same browser if you need them. |
 
@@ -416,4 +417,4 @@ together.
 
 ## License
 
-[MIT](./LICENSE)
+[MIT](https://github.com/browserless/bap-py/blob/main/LICENSE)

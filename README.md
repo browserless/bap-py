@@ -157,9 +157,13 @@ review them before sharing.
 <details>
 <summary>Default timeouts and connection deadlines</summary>
 
-Timeout values are in milliseconds. The default per-step `timeout` is `30000`.
-For mutations with a server-side timeout, the client adds `5000` ms of headroom
-once, allowing the server to return its timeout response before the client deadline.
+Timeout values are in milliseconds. The connect `timeout` sets the SDK's reply
+deadline (default `30000`). It doesn't change BrowserQL's `30000` ms operation
+default. Use `page.preferences(timeout=...)` for the session or pass an
+operation's own `timeout` to change the server deadline. For timeout-bearing
+operations, the SDK uses the per-call value if given. Otherwise, an enabled
+client deadline uses the higher of the connect and session values. The SDK adds
+`5000` ms of headroom once to a positive deadline for the server's response.
 
 `connect_timeout` defaults to `timeout` and bounds the entire WebSocket dial,
 including connection setup and handshake. A value of `0` or less disables that

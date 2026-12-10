@@ -12,6 +12,7 @@ from collections.abc import Callable, Coroutine, Mapping, Sequence
 from dataclasses import dataclass, field
 from os import fsencode
 from pathlib import Path
+from sys import float_info
 from typing import Any, Self, cast
 from urllib.parse import quote_from_bytes
 
@@ -87,6 +88,7 @@ class Page(PageGenerated, PageEventsMixin):
 
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
+        self._session_timeout: float | None = None
         self._closed_flag = False
         self._live: _LiveHandoff | None = None
         self._previous_live: list[_LiveHandoff] = []
@@ -208,6 +210,10 @@ class Page(PageGenerated, PageEventsMixin):
         query, variables = operation
         operation_timeout = _timeout_value(timeout)
         if "timeout" in ARG_TYPES.get(mutation_name, {}):
+            if operation_timeout is None and self._session_timeout is not None:
+                connect_timeout = self._transport.operation_timeout(None)
+                if connect_timeout > 0:
+                    operation_timeout = max(connect_timeout, self._session_timeout)
             operation_timeout = self._transport.operation_timeout(
                 operation_timeout, OPERATION_TIMEOUT_CUSHION_MS
             )
@@ -218,7 +224,16 @@ class Page(PageGenerated, PageEventsMixin):
         )
         if not isinstance(result, Mapping):
             return None
-        return result.get(mutation_name)
+        value = result.get(mutation_name)
+        if mutation_name == "preferences" and isinstance(value, Mapping):
+            applied = value.get("timeout")
+            if (
+                isinstance(applied, (int, float))
+                and not isinstance(applied, bool)
+                and 0 < applied <= float_info.max
+            ):
+                self._session_timeout = float(applied)
+        return value
 
     async def wait_for_live_complete(
         self, *, timeout: float | None = None

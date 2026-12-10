@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -131,5 +132,5 @@ def test_live_suite_needs_explicit_e2e_selection(selection: list[str]) -> None:
     )
 
     assert result.returncode == 0, result.stdout
-    assert "8 skipped" in result.stdout
+    assert re.search(r"^s+\s+\[100%\]$", result.stdout, re.MULTILINE), result.stdout
     assert "requires -m e2e" in result.stdout

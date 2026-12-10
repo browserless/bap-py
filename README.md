@@ -4,6 +4,18 @@ The Python client for Browserless's Browser Automation Protocol (BAP).
 `browserless-bap` provides Playwright-style async and sync APIs over Browserless's
 GraphQL-over-WebSocket transport.
 
+Part of **[Browserless](https://www.browserless.io/?utm_source=github&utm_medium=referral&utm_campaign=bap-py&utm_content=top-banner)**: real browsers for AI agents and automation, in our cloud or yours.
+
+**[Get a free API key](https://www.browserless.io/signup/email?plan=free&utm_source=github&utm_medium=referral&utm_campaign=bap-py&utm_content=cta-api-key)** · **[Docs](https://docs.browserless.io/bap/python?utm_source=github&utm_medium=referral&utm_campaign=bap-py&utm_content=cta-docs)** · **[PyPI](https://pypi.org/project/browserless-bap/)**
+
+## Why BAP
+
+- **One message per call.** Each method sends a single frame over a WebSocket, where a CDP session can send thousands of small messages for one interaction.
+- **Managed by Browserless.** Stealth, residential proxies, CAPTCHA solving and live debugging URLs, without writing BrowserQL by hand.
+- **Familiar and typed.** Async and sync APIs with Playwright-style names, and options generated from the schema.
+
+Also in TypeScript: [`@browserless.io/bap-ts`](https://www.npmjs.com/package/@browserless.io/bap-ts) ([reference](https://docs.browserless.io/bap/typescript/reference?utm_source=github&utm_medium=referral&utm_campaign=bap-py&utm_content=typescript)).
+
 ## Requirements
 
 - Python 3.11 or newer
@@ -64,7 +76,26 @@ When the limit is hit, the connection closes and pending operations raise
 example, `max_message_size=512 * 1024**2`) or explicitly pass `None` to disable
 the limit. Custom transports manage their own limits.
 
+## Coming from Playwright?
+
+Most method names match Playwright for Python. The main differences:
+
+| Playwright | BAP |
+| --- | --- |
+| `evaluate(expression, arg)` | `evaluate(expression)` takes only an expression string and returns `str \| None`. |
+| `eval_on_selector(selector, expression)` | Returns the matched element's text. No expression. |
+| `press_sequentially()` | `type()`, which clicks the element before typing rather than only focusing it. Its `delay` is a `[min, max]` range in milliseconds, picked at random per key (default `[50, 200]`), not a single number. |
+| `fill()` | No direct equivalent. `type()` adds to any existing text rather than replacing it. |
+| `page.route()` | `fulfill()` returns a fixed response and `reject()` blocks matching requests; `request()` and `response()` read them. All match by URL, method or type, and none takes a handler function. |
+| `new_context()` | `browser.new_page()` opens a page directly. |
+| `page.keyboard`, `page.mouse`, frames | Not available. `reconnect()` returns a CDP endpoint for the same browser if you need them. |
+
+See the [migration guide](https://docs.browserless.io/bap/migrate?utm_source=github&utm_medium=referral&utm_campaign=bap-py&utm_content=migrate) for the full list.
+
 ## Click-triggered navigation
+
+<details>
+<summary>Wait for the page a click opens</summary>
 
 For a click that loads a new document, pass `wait_until` to the click itself:
 
@@ -97,7 +128,12 @@ Paired navigation requires a server supporting `click(waitUntil:)`; the optional
 changes) is not detected. For those interactions, click without `wait_until` and
 wait for a destination element instead.
 
+</details>
+
 ## Logging
+
+<details>
+<summary>Turn on SDK and WebSocket frame logs</summary>
 
 The SDK uses Python's `logging` module with the `browserless_bap` logger.
 WebSocket frame logs use its child logger, `browserless_bap.websockets`;
@@ -114,7 +150,12 @@ The `browserless_bap.websockets` logger redacts tokens and `Authorization` heade
 values. Frame logs can still contain page content and other application data;
 review them before sharing.
 
+</details>
+
 ## Timeouts
+
+<details>
+<summary>Default timeouts and connection deadlines</summary>
 
 Timeout values are in milliseconds. The default per-step `timeout` is `30000`.
 For mutations with a server-side timeout, the client adds `5000` ms of headroom
@@ -130,7 +171,12 @@ create a new page rather than reusing the timed-out page. These rules apply to
 both the async and sync APIs. Live URL completion waits have their own timeout
 behavior, described below.
 
+</details>
+
 ## API methods
+
+<details>
+<summary>Every page method, its BrowserQL mutation and return type</summary>
 
 This table is generated from the vendored GraphQL schema. Do not edit the
 contents between the markers by hand.
@@ -204,7 +250,12 @@ contents between the markers by hand.
 
 <!-- AUTOGEN:method-table END -->
 
+</details>
+
 ## Response keys and optional fields
+
+<details>
+<summary>Field names, optional fields and SDK exceptions</summary>
 
 Options and keyword arguments use `snake_case`; returned dictionaries keep the
 server's field names (`liveURLId`, `httpOnly`, `childElementCount`), as Playwright
@@ -224,43 +275,12 @@ SDK exceptions are `BAPTimeoutError`, `BAPConnectionError` and `BAPValueError`.
 They still subclass Python's matching built-in exceptions; the builtin-named SDK
 exports have been removed.
 
-## Schema and generated code
-
-`src/browserless_bap/mutations.graphql` is the vendored GraphQL schema. Its full digest,
-line count, and source provenance are committed in `schema.lock`. Verify the
-vendored schema without requiring any sibling checkout:
-
-```bash
-python scripts/sync_schema.py --check
-```
-
-Syncing downloads `src/mutations.graphql` from a named `@browserless.io/bap-ts`
-npm release (version 2.2.0 or later), verifies npm's integrity hash, and records
-the resolved version and integrity hash in `schema.lock`. No Node.js or private
-checkout is required:
-
-```bash
-python scripts/sync_schema.py --from-npm 2.2.0
-python scripts/sync_schema.py --from-npm latest
-```
-
-For an unreleased schema, pass a schema file with `--schema`; its provenance
-records only the file name:
-
-```bash
-python scripts/sync_schema.py --schema mutations.graphql
-```
-
-Generated Python modules are committed to git. Update the schema or generator,
-run `python scripts/codegen.py`, and commit the inputs and generated outputs
-together.
-
-## Development
-
-See [CONTRIBUTING.md](./CONTRIBUTING.md) for setup, testing, and contribution
-instructions.
+</details>
 
 ## Wait for a Live URL handoff
+
+<details>
+<summary>Hand a page to a person and wait for them to finish</summary>
 
 ```python
 link = await page.live_url(instructions="Sign in, then click Done.", timeout=120_000)
@@ -330,7 +350,12 @@ pause and drain again and restore both the previous server and previous clients;
 rolling back only one side leaves an incompatible pair. No mixed-version
 compatibility path is provided by this SDK.
 
+</details>
+
 ## Sync API events
+
+<details>
+<summary>How sync callbacks are run and buffered</summary>
 
 Callbacks run on a background thread per page, in event order for that page.
 A slow callback delays only its own page. Each page buffers up to 1,024 pending
@@ -340,3 +365,56 @@ A `once` listener stays registered until one event is actually queued.
 reference to that page.
 Register listeners before closing the page or browser; registering on a closed
 object does not restart callback delivery.
+
+</details>
+
+## Development
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for setup, testing, and contribution
+instructions.
+
+### Schema and generated code
+
+`src/browserless_bap/mutations.graphql` is the vendored GraphQL schema. Its full digest,
+line count, and source provenance are committed in `schema.lock`. Verify the
+vendored schema without requiring any sibling checkout:
+
+```bash
+python scripts/sync_schema.py --check
+```
+
+Syncing downloads `src/mutations.graphql` from a named `@browserless.io/bap-ts`
+npm release (version 2.2.0 or later), verifies npm's integrity hash, and records
+the resolved version and integrity hash in `schema.lock`. No Node.js or private
+checkout is required:
+
+```bash
+python scripts/sync_schema.py --from-npm 2.2.0
+python scripts/sync_schema.py --from-npm latest
+```
+
+For an unreleased schema, pass a schema file with `--schema`; its provenance
+records only the file name:
+
+```bash
+python scripts/sync_schema.py --schema mutations.graphql
+```
+
+Generated Python modules are committed to git. Update the schema or generator,
+run `python scripts/codegen.py`, and commit the inputs and generated outputs
+together.
+
+## More from Browserless
+
+- [`browserless`](https://github.com/browserless/browserless): headless browsers for Puppeteer and Playwright, in Docker or our cloud.
+- [`browserless-mcp`](https://github.com/browserless/browserless-mcp): give any AI agent a real browser through the Model Context Protocol.
+- [`browserless-cli`](https://github.com/browserless/browserless-cli): manage profiles, sessions and the browser agent from your terminal.
+- Plugins: [Claude Code](https://github.com/browserless/claude-plugin), [Cursor](https://github.com/browserless/cursor-mcp-plugin), [Gemini CLI](https://github.com/browserless/gemini-extension), [n8n](https://github.com/browserless/n8n-nodes-browserless-api), [Dify](https://github.com/browserless/dify-plugin).
+- Framework examples: [LangChain](https://github.com/browserless/browserless-langchain), [LlamaIndex](https://github.com/browserless/browserless-llamaindex), [Agno](https://github.com/browserless/browserless-agno), [Mastra](https://github.com/browserless/mastra-cookbook).
+- [All repositories](https://github.com/browserless)
+
+[YouTube](https://www.youtube.com/@browserless) · [Blog](https://www.browserless.io/blog?utm_source=github&utm_medium=referral&utm_campaign=bap-py&utm_content=footer) · [Changelog](https://www.browserless.io/changelog?utm_source=github&utm_medium=referral&utm_campaign=bap-py&utm_content=footer) · [Status](https://status.browserless.io/) · [X](https://x.com/browserless) · [LinkedIn](https://www.linkedin.com/company/browserless)
+
+## License
+
+[MIT](https://github.com/browserless/bap-py/blob/main/LICENSE)

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/browserless/bap-py/compare/v0.5.0...v0.5.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* follow the preferences() session timeout in the client deadline ([#26](https://github.com/browserless/bap-py/issues/26)) ([a4b72e0](https://github.com/browserless/bap-py/commit/a4b72e00aa7762413244ebee08fd3c0b4f762a5a))
+
 ## [0.5.0](https://github.com/browserless/bap-py/compare/v0.4.0...v0.5.0) (2026-12-02)
 
 

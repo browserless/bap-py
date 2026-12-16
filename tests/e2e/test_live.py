@@ -1,14 +1,16 @@
 from __future__ import annotations
 
 import asyncio
+import os
 from collections.abc import Mapping
+from time import monotonic
 
 import pytest
 from pytest import CaptureFixture
 
 import browserless_bap as bap
 import browserless_bap.sync_api as bap_sync
-from browserless_bap.errors import BrowserQLError
+from browserless_bap.errors import BAPTimeoutError, BrowserQLError
 
 from .config import LiveConfig, assert_secret_absent
 
@@ -16,6 +18,78 @@ PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 EXAMPLE_URL = "https://example.com"
 INVALID_TOKEN = "bap-py-e2e-invalid-token"
 MALFORMED_ENDPOINT_TOKEN = "bap-py-e2e-malformed-endpoint-token"
+
+
+@pytest.mark.e2e
+@pytest.mark.skipif(
+    not os.getenv("BROWSERLESS_URL"), reason="explicit endpoint required"
+)
+@pytest.mark.parametrize(
+    ("client", "session", "override", "server"),
+    [
+        (2000, 9000, None, 9000),
+        (2000, 9000, 3000, 3000),
+        (60_000, None, None, 30_000),
+        (2000, None, None, None),
+        (30_000, 5000, None, 5000),
+    ],
+)
+async def test_operation_deadlines(
+    live_config: LiveConfig,
+    client: int,
+    session: int | None,
+    override: int | None,
+    server: int | None,
+) -> None:
+    async with bap.Browserless.connect(
+        browser_ws_endpoint=live_config.url,
+        token=live_config.token,
+        timeout=client,
+        connect_timeout=30_000,
+    ) as browser:
+        async with browser.page() as page:
+            await page.title()
+            if session is not None:
+                await page.preferences(timeout=session)
+            start = monotonic()
+            with pytest.raises(
+                BAPTimeoutError if server is None else BrowserQLError
+            ) as error:
+                if override is None:
+                    await page.wait_for_selector("#never-exists")
+                else:
+                    await page.wait_for_selector("#never-exists", timeout=override)
+            if server is None:
+                assert isinstance(error.value, BAPTimeoutError)
+                assert error.value.timeout_ms == 7000
+            else:
+                assert f"Timeout of {server}ms" in str(error.value)
+                if server == 9000:
+                    assert 8.5 <= monotonic() - start <= 12
+                    assert "token=" not in str(error.value).lower()
+                    assert_secret_absent(live_config.token, [error.value])
+
+
+@pytest.mark.e2e
+@pytest.mark.skipif(
+    not os.getenv("BROWSERLESS_URL"), reason="explicit endpoint required"
+)
+def test_sync_operation_deadline_follows_session(live_config: LiveConfig) -> None:
+    with bap_sync.Browserless.connect(
+        browser_ws_endpoint=live_config.url,
+        token=live_config.token,
+        timeout=2000,
+        connect_timeout=30_000,
+    ) as browser:
+        with browser.page() as page:
+            page.title()
+            page.preferences(timeout=9000)
+            start = monotonic()
+            with pytest.raises(BrowserQLError, match="Timeout of 9000ms") as error:
+                page.wait_for_selector("#never-exists")
+            assert 8.5 <= monotonic() - start <= 12
+            assert "token=" not in str(error.value).lower()
+            assert_secret_absent(live_config.token, [error.value])
 
 
 async def run_async_happy_path(config: LiveConfig) -> None:

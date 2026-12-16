@@ -26,6 +26,9 @@ class Browserless:
 
         ``connect_timeout`` bounds opening the connection in ms; defaults to
         ``timeout``; 0 disables it.
+        ``timeout`` is the client-side reply deadline in ms. It doesn't change
+        BrowserQL's 30000 ms operation default. Use ``page.preferences(timeout=...)``
+        for the session or a per-call ``timeout`` to change the server deadline.
         ``max_message_size`` limits incoming messages in bytes on the default
         transport; defaults to 256 MiB. ``None`` disables the limit.
         """

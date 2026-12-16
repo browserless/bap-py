@@ -26,8 +26,11 @@ review them before sharing.
 
 ## Timeouts
 
-All timeout values are milliseconds; the default per-step `timeout` is `30000`.
-Mutations with server-side timeouts get `5000` ms of client headroom once.
+Connect `timeout` sets the SDK's reply deadline (default `30000` ms); it doesn't
+change BrowserQL's `30000` ms operation default. Use `page.preferences(timeout=...)`
+for the session or pass a per-call `timeout`. On timeout-bearing operations, the
+SDK uses the per-call value or, when the client deadline is enabled, the higher
+of the connect and session values. It adds `5000` ms once to positive deadlines.
 `connect_timeout` defaults to `timeout`, bounds the entire WebSocket dial
 (including setup and handshake), and is disabled by values of `0` or less.
 Connection timeouts raise the SDK's `browserless_bap.BAPTimeoutError` with

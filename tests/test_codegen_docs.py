@@ -69,8 +69,9 @@ def test_docs_cli_emits_deterministic_docusaurus_reference(tmp_path: Path) -> No
             "body_encoding=True also adds the base64Encoded flag." in before[Path(page)]
         )
         assert "raises `BAPValueError`" in before[Path(page)]
+        assert "Wait for a named DOM event" in before[Path(page)]
+        assert '`page.once("console", ...)`' in before[Path(page)]
     assert "listener_count(event: str) -> int" in before[Path("sync-page.mdx")]
-    assert "Wait for the next event payload" in before[Path("async-page.mdx")]
     assert "Start tracking" in before[Path("sync-page.mdx")]
     assert "later `wait_for_event`" in before[Path("sync-page.mdx")]
     assert "waits indefinitely" not in before[Path("sync-page.mdx")]

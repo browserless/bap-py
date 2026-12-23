@@ -292,7 +292,12 @@ class Page(PageGenerated, SyncBase[Any]):
         *,
         timeout: float | UnsetType = UNSET,
     ) -> WaitForEvent:
-        """Wait for the next event payload, bounded by `timeout` when provided."""
+        """Wait for a named DOM event on the page's `document` or `window`, such as
+        `load`, `DOMContentLoaded`, or a custom event the page dispatches. Event
+        names are case-sensitive. This does not wait for the `console`, `request`
+        or `response` page events: use `page.once("console", ...)`,
+        `wait_for_request()` or `wait_for_response()` for those.
+        """
 
         return cast(
             WaitForEvent, self._invoke("wait_for_event", event, timeout=timeout)

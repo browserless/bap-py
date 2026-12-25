@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.2](https://github.com/browserless/bap-py/compare/v0.5.1...v0.5.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* describe wait_for_event as DOM-events-only ([#29](https://github.com/browserless/bap-py/issues/29)) ([0a82511](https://github.com/browserless/bap-py/commit/0a8251108abfc21a763c15552bc5a9ef25bc4644))
+
 ## [0.5.1](https://github.com/browserless/bap-py/compare/v0.5.0...v0.5.1) (2026-12-16)
 
 

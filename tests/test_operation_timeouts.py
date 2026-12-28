@@ -133,3 +133,48 @@ async def test_session_default_extends_content_but_not_title() -> None:
     await page.title()
     assert transport.calls[-1][2] is None
     await page.close()
+
+
+@pytest.mark.parametrize(
+    ("connect", "session", "kwargs", "sent", "deadline"),
+    [
+        (15_000, None, {}, 15_000, 20_000),
+        (15_000, None, {"timeout": 8000}, 8000, 13_000),
+        (15_000, None, {"timeout": 0}, 0, 0),
+        (15_000, 45_000, {}, None, 50_000),
+        (15_000, 5000, {}, None, 20_000),
+        (30_000, None, {}, None, 35_000),
+        (60_000, None, {}, None, 65_000),
+        (0, None, {}, None, 0),
+    ],
+)
+async def test_solve_sends_a_connect_timeout_below_the_server_default(
+    connect: float,
+    session: int | None,
+    kwargs: dict[str, Any],
+    sent: float | None,
+    deadline: float,
+) -> None:
+    transport = RecordingTransport(connect)
+    page = Page(cast(Transport, transport))
+    if session is not None:
+        transport.preferences_responses = [session]
+        await page.preferences(timeout=session)
+
+    await page.solve(**kwargs)
+
+    _, variables, applied = transport.calls[-1]
+    assert (variables or {}).get("timeout") == sent
+    assert applied == deadline
+    await page.close()
+
+
+async def test_short_connect_timeout_is_not_sent_with_other_operations() -> None:
+    transport = RecordingTransport(15_000)
+    page = Page(cast(Transport, transport))
+
+    await page.wait_for_selector("#missing")
+    assert "timeout" not in (transport.calls[-1][1] or {})
+    await page.solve_image_captcha(captcha_selector="#captcha", input_selector="#input")
+    assert "timeout" not in (transport.calls[-1][1] or {})
+    await page.close()

@@ -30,6 +30,8 @@ except ImportError:  # pragma: no cover - only possible in a broken source tree
 
 SUBPROTOCOL = "graphql-transport-ws"
 OPERATION_TIMEOUT_CUSHION_MS = 5_000
+# BrowserQL's operation timeout when neither the call nor the session sets one.
+SERVER_OPERATION_TIMEOUT_MS = 30_000
 DEFAULT_MAX_MESSAGE_SIZE = 256 * 1024**2
 T = TypeVar("T")
 MaybeAwaitable: TypeAlias = Awaitable[None] | None

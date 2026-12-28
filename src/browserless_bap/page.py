@@ -27,6 +27,7 @@ from .graphql.mutations import ARG_TYPES
 from .graphql.subscriptions import SUBSCRIPTIONS
 from .transport import (
     OPERATION_TIMEOUT_CUSHION_MS,
+    SERVER_OPERATION_TIMEOUT_MS,
     Subscriber,
     Transport,
     Unsubscribe,
@@ -191,6 +192,22 @@ class Page(PageGenerated, PageEventsMixin):
                 "liveComplete", self.listener_count("liveComplete")
             )
 
+    def _with_solve_timeout(
+        self, args: Mapping[str, Any] | None
+    ) -> Mapping[str, Any] | None:
+        """Send a short connect timeout for the server to answer a solve within.
+
+        A solve can outlast it. A call or session timeout already does that.
+        """
+        timeout = self._transport.operation_timeout(None)
+        if (
+            (args or {}).get("timeout") is None
+            and self._session_timeout is None
+            and 0 < timeout < SERVER_OPERATION_TIMEOUT_MS
+        ):
+            return {**(args or {}), "timeout": timeout}
+        return args
+
     async def _execute_operation(
         self,
         mutation_name: str,
@@ -200,6 +217,8 @@ class Page(PageGenerated, PageEventsMixin):
         timeout: float | UnsetType | None = None,
         opt_in: Sequence[str] = (),
     ) -> Any:
+        if mutation_name == "solve":
+            args = self._with_solve_timeout(args)
         fields = selection_for(response_type, opt_in)
         operation = build_operation(
             mutation_name,

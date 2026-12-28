@@ -32,6 +32,8 @@ class Browserless:
         ``timeout`` is the client-side reply deadline in ms. It doesn't change
         BrowserQL's 30000 ms operation default. Use ``page.preferences(timeout=...)``
         for the session or a per-call ``timeout`` to change the server deadline.
+        Exception: ``solve()`` sends a value below 30000 as its own limit when
+        neither the call nor the session sets a ``timeout``.
         """
 
         bridge = get_loop_thread()

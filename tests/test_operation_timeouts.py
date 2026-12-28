@@ -133,3 +133,51 @@ async def test_session_default_extends_content_but_not_title() -> None:
     await page.title()
     assert transport.calls[-1][2] is None
     await page.close()
+
+
+@pytest.mark.parametrize(
+    ("connect", "session", "kwargs", "sent", "deadline"),
+    [
+        (15_000, None, {}, 20_000, 25_000),
+        (30_000, None, {}, 35_000, 40_000),
+        (60_000, None, {}, 65_000, 70_000),
+        (15_000, 45_000, {}, 50_000, 55_000),
+        (15_000, 5000, {}, 20_000, 25_000),
+        (15_000, None, {"timeout": 8000}, 8000, 13_000),
+        (15_000, None, {"timeout": 0}, 0, 0),
+        (0, None, {}, None, 0),
+        (0, 45_000, {}, None, 0),
+        # A larger limit would overflow the server's timer and fire at once.
+        (3_000_000_000, None, {}, 2_147_483_647, 2_147_488_647),
+    ],
+)
+async def test_solve_always_sends_the_server_a_limit(
+    connect: float,
+    session: int | None,
+    kwargs: dict[str, Any],
+    sent: float | None,
+    deadline: float,
+) -> None:
+    transport = RecordingTransport(connect)
+    page = Page(cast(Transport, transport))
+    if session is not None:
+        transport.preferences_responses = [session]
+        await page.preferences(timeout=session)
+
+    await page.solve(**kwargs)
+
+    _, variables, applied = transport.calls[-1]
+    assert (variables or {}).get("timeout") == sent
+    assert applied == deadline
+    await page.close()
+
+
+async def test_only_solve_sends_the_client_deadline() -> None:
+    transport = RecordingTransport(15_000)
+    page = Page(cast(Transport, transport))
+
+    await page.wait_for_selector("#missing")
+    assert "timeout" not in (transport.calls[-1][1] or {})
+    await page.solve_image_captcha(captcha_selector="#captcha", input_selector="#input")
+    assert "timeout" not in (transport.calls[-1][1] or {})
+    await page.close()

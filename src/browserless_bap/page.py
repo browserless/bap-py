@@ -27,6 +27,7 @@ from .graphql.mutations import ARG_TYPES
 from .graphql.subscriptions import SUBSCRIPTIONS
 from .transport import (
     OPERATION_TIMEOUT_CUSHION_MS,
+    SERVER_TIMER_MAX_MS,
     Subscriber,
     Transport,
     Unsubscribe,
@@ -200,14 +201,6 @@ class Page(PageGenerated, PageEventsMixin):
         timeout: float | UnsetType | None = None,
         opt_in: Sequence[str] = (),
     ) -> Any:
-        fields = selection_for(response_type, opt_in)
-        operation = build_operation(
-            mutation_name,
-            args,
-            fields,
-            ARG_TYPES.get(mutation_name),
-        )
-        query, variables = operation
         operation_timeout = _timeout_value(timeout)
         if "timeout" in ARG_TYPES.get(mutation_name, {}):
             if operation_timeout is None and self._session_timeout is not None:
@@ -217,6 +210,24 @@ class Page(PageGenerated, PageEventsMixin):
             operation_timeout = self._transport.operation_timeout(
                 operation_timeout, OPERATION_TIMEOUT_CUSHION_MS
             )
+            # The server only limits a solve by the timeout sent with it. Send the
+            # deadline this call already has, and wait a little longer for the answer.
+            if (
+                mutation_name == "solve"
+                and (args or {}).get("timeout") is None
+                and operation_timeout > 0
+            ):
+                limit = min(operation_timeout, SERVER_TIMER_MAX_MS)
+                args = {**(args or {}), "timeout": limit}
+                operation_timeout = limit + OPERATION_TIMEOUT_CUSHION_MS
+        fields = selection_for(response_type, opt_in)
+        operation = build_operation(
+            mutation_name,
+            args,
+            fields,
+            ARG_TYPES.get(mutation_name),
+        )
+        query, variables = operation
         result: Any = await self._transport.send(
             query,
             variables,

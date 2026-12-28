@@ -165,10 +165,11 @@ operations, the SDK uses the per-call value if given. Otherwise, an enabled
 client deadline uses the higher of the connect and session values. The SDK adds
 `5000` ms of headroom once to a positive deadline for the server's response.
 
-`solve()` is the one exception to the connect `timeout` staying client-side. When
-it is above `0` and below `30000` ms, and neither the call nor the session sets a
-`timeout`, the SDK sends it as the limit for that solve, so the server ends the
-solve before the client gives up.
+`solve()` is the exception, because BrowserQL has no default limit for it. Without
+a per-call `timeout`, the SDK sends the client deadline above as the limit for
+that solve (`35000` ms by default) and waits another `5000` ms for the answer, so
+the server ends a slow solve before the client gives up. With the client deadline
+disabled, it sends no limit.
 
 `connect_timeout` defaults to `timeout` and bounds the entire WebSocket dial,
 including connection setup and handshake. A value of `0` or less disables that

@@ -29,8 +29,8 @@ class Browserless:
         ``timeout`` is the client-side reply deadline in ms. It doesn't change
         BrowserQL's 30000 ms operation default. Use ``page.preferences(timeout=...)``
         for the session or a per-call ``timeout`` to change the server deadline.
-        Exception: ``solve()`` sends a value below 30000 as its own limit when
-        neither the call nor the session sets a ``timeout``.
+        Exception: ``solve()`` sends a value above 0 and below 30000 as its own limit
+        when neither the call nor the session sets a ``timeout``.
         ``max_message_size`` limits incoming messages in bytes on the default
         transport; defaults to 256 MiB. ``None`` disables the limit.
         """

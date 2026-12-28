@@ -166,9 +166,9 @@ client deadline uses the higher of the connect and session values. The SDK adds
 `5000` ms of headroom once to a positive deadline for the server's response.
 
 `solve()` is the one exception to the connect `timeout` staying client-side. When
-it is below `30000` ms and neither the call nor the session sets a `timeout`, the
-SDK sends it as the limit for that solve, so the server ends the solve before the
-client gives up.
+it is above `0` and below `30000` ms, and neither the call nor the session sets a
+`timeout`, the SDK sends it as the limit for that solve, so the server ends the
+solve before the client gives up.
 
 `connect_timeout` defaults to `timeout` and bounds the entire WebSocket dial,
 including connection setup and handshake. A value of `0` or less disables that

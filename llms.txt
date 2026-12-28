@@ -31,8 +31,8 @@ change BrowserQL's `30000` ms operation default. Use `page.preferences(timeout=.
 for the session or pass a per-call `timeout`. On timeout-bearing operations, the
 SDK uses the per-call value or, when the client deadline is enabled, the higher
 of the connect and session values. It adds `5000` ms once to positive deadlines.
-Exception: `solve()` sends a connect `timeout` below `30000` ms as its own limit
-when neither the call nor the session sets one.
+Exception: `solve()` sends a connect `timeout` above `0` and below `30000` ms as
+its own limit when neither the call nor the session sets one.
 `connect_timeout` defaults to `timeout`, bounds the entire WebSocket dial
 (including setup and handshake), and is disabled by values of `0` or less.
 Connection timeouts raise the SDK's `browserless_bap.BAPTimeoutError` with
